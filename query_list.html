@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>集中管控工作台 - 管控状态查询</title>
+    <style>
+        :root {
+            --primary: #407ec9; /* 截图中的浅蓝色 */
+            --dark-blue: #004098; /* 兴业深蓝 */
+            --bg: #ffffff;
+            --border: #dcdfe6;
+            --header-bg: #eef1f6;
+            --red: #ff4d4f;
+        }
+        body { margin: 0; font-family: 'Microsoft YaHei', sans-serif; background: #fff; padding: 20px; min-width: 1200px; }
+
+        /* 顶部导航条 */
+        .nav-bar { display: flex; border-bottom: 2px solid var(--primary); margin-bottom: 20px; }
+        .nav-item { padding: 10px 25px; font-size: 16px; font-weight: bold; color: white; background: var(--primary); margin-right: 2px; border-top-left-radius: 4px; border-top-right-radius: 4px; cursor: pointer; opacity: 0.9; }
+        .nav-item.active { background: #333; /* 模拟截图选中态，或者用深蓝 */ background: linear-gradient(to bottom, #f0f0f0, #e0e0e0); color: black; border: 1px solid #ccc; border-bottom: none; opacity: 1; }
+        .nav-item:not(.active) { background: var(--primary); color: white; }
+
+        /* 搜索区域 */
+        .search-panel { background: #fdfdfd; border: 1px solid #eee; padding: 20px; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px 30px; align-items: center; }
+        
+        .form-group { display: flex; align-items: center; }
+        .form-label { width: 80px; font-size: 14px; color: #333; text-align: right; margin-right: 10px; }
+        .form-input { flex: 1; height: 32px; border: 1px solid #ccc; border-radius: 2px; padding: 0 10px; font-size: 13px; background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%23999" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>') no-repeat right 8px center; background-color: white; }
+        
+        .date-range { display: flex; align-items: center; border: 1px solid #ccc; padding: 0 5px; height: 32px; background: white; width: 100%; box-sizing: border-box; }
+        .date-input { border: none; width: 80px; outline: none; text-align: center; font-size: 13px; }
+
+        .btn-group { display: flex; justify-content: flex-end; gap: 10px; margin-top: 15px; }
+        .btn { padding: 6px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; display: flex; align-items: center; gap: 5px; border: 1px solid #ccc; }
+        .btn-query { background: #b3cceb; color: #003366; border-color: #99bbee; font-weight: bold; }
+        .btn-query:hover { background: #a0bde6; }
+        .btn-reset { background: #f4f4f5; color: #606266; }
+
+        /* 表格区域 */
+        .table-info { font-size: 12px; color: #666; margin-bottom: 5px; }
+        .main-table { width: 100%; border-collapse: collapse; font-size: 13px; border: 1px solid #dfe6ec; }
+        .main-table th { background: var(--primary); color: white; padding: 10px; text-align: center; font-weight: normal; border-right: 1px solid rgba(255,255,255,0.2); }
+        .main-table td { padding: 10px; border-bottom: 1px solid #dfe6ec; text-align: center; color: #333; }
+        .main-table tr:nth-child(even) { background: #fafafa; }
+        .main-table tr:hover { background: #f5f7fa; }
+
+        /* 状态样式 */
+        .status-normal { color: #333; }
+        .status-abnormal { color: var(--red); text-decoration: underline; cursor: help; font-weight: bold; }
+
+        /* 操作按钮 */
+        .op-btn { padding: 4px 12px; border: 1px solid #dcdfe6; background: #f4f4f5; border-radius: 2px; cursor: pointer; margin: 0 2px; font-size: 12px; color: #606266; }
+        .op-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
+        .op-btn-primary { background: #e1eaff; border-color: #a3c0f1; color: var(--dark-blue); }
+
+        /* 底部Logo和分页 */
+        .footer-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; padding-top: 10px; border-top: 2px solid #eee; }
+        .cib-logo { display: flex; align-items: center; gap: 10px; color: var(--dark-blue); font-weight: bold; font-size: 16px; }
+        .pagination { display: flex; gap: 5px; align-items: center; font-size: 13px; color: #606266; }
+        .page-btn { padding: 2px 8px; border: 1px solid #ddd; cursor: pointer; }
+
+        /* 气泡动画 */
+        .tooltip-bubble {
+            position: absolute; background: white; border: 2px solid var(--primary); padding: 10px; border-radius: 8px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2); font-size: 14px; font-weight: bold; color: var(--dark-blue);
+            top: 280px; left: 550px; z-index: 100; animation: float 2s infinite ease-in-out;
+            pointer-events: none;
+        }
+        .tooltip-bubble::after {
+            content: ''; position: absolute; bottom: -10px; left: 20px;
+            border-width: 10px 10px 0; border-style: solid; border-color: var(--primary) transparent transparent transparent;
+        }
+        @keyframes float { 0% { transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- 导航栏 -->
+    <div class="nav-bar">
+        <div class="nav-item active">管控状态查询</div>
+        <div class="nav-item">管制代码管理</div>
+        <div class="nav-item">管控点配置</div>
+        <div class="nav-item">管控规则配置</div>
+        <div class="nav-item">管控分析及日志</div>
+    </div>
+
+    <!-- 搜索区 -->
+    <div class="search-panel">
+        <div class="form-grid">
+            <div class="form-group">
+                <label class="form-label">客户姓名:</label>
+                <input type="text" class="form-input" value="张三" style="font-weight:bold;">
+            </div>
+            <div class="form-group">
+                <label class="form-label">身份证号:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">手机号:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">客户编号:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">账户编号:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">卡号:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">标签名称:</label>
+                <input type="text" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">管制时间:</label>
+                <div class="date-range">
+                    <input type="text" class="date-input" value="2025.01"> ~ <input type="text" class="date-input" value="2025.06">
+                </div>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-query" onclick="doSearch()">🔍 查询</button>
+            <button class="btn btn-reset">⚠️ 重置</button>
+        </div>
+    </div>
+
+    <!-- 列表区 -->
+    <div class="table-info">时段: 2025.01 ~ 2025.06</div>
+    
+    <!-- 模拟的气泡提示 -->
+    <div class="tooltip-bubble">状态异常红色高亮</div>
+
+    <table class="main-table">
+        <thead>
+            <tr>
+                <th style="width:40px;"><input type="checkbox"></th>
+                <th>姓名</th>
+                <th>客户编号</th>
+                <th>身份证号</th>
+                <th>手机号</th>
+                <th>客户状态</th>
+                <th>账户状态</th>
+                <th>卡片状态</th>
+                <th style="width:150px;">操作</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            <tr>
+                <td><input type="checkbox"></td>
+                <td>张三</td>
+                <td>739205816423</td>
+                <td>320102******156789</td>
+                <td>138****5678</td>
+                <td class="status-normal">正常</td>
+                <td class="status-normal">正常</td>
+                <td class="status-abnormal" title="命中：欺诈风险">异常</td>
+                <td>
+                    <button class="op-btn">详情</button>
+                    <button class="op-btn op-btn-primary" onclick="goToWorkbench()">修改</button>
+                </td>
+            </tr>
+            <tr>
+                <td><input type="checkbox"></td>
+                <td>张三</td>
+                <td>185630479215</td>
+                <td>110101******023456</td>
+                <td>139****1234</td>
+                <td class="status-abnormal" title="命中：九要素缺失">异常</td>
+                <td class="status-normal">正常</td>
+                <td class="status-abnormal" title="命中：逾期M1">异常</td>
+                <td>
+                    <button class="op-btn">详情</button>
+                    <button class="op-btn op-btn-primary" onclick="goToWorkbench()">修改</button>
+                </td>
+            </tr>
+            <tr>
+                <td><input type="checkbox"></td>
+                <td>张三</td>
+                <td>902754183670</td>
+                <td>440106******789012</td>
+                <td>186****9012</td>
+                <td class="status-abnormal" title="命中：反洗钱">异常</td>
+                <td class="status-abnormal" title="命中：涉案">异常</td>
+                <td class="status-normal">正常</td>
+                <td>
+                    <button class="op-btn">详情</button>
+                    <button class="op-btn op-btn-primary" onclick="goToWorkbench()">修改</button>
+                </td>
+            </tr>
+            <!-- 更多模拟数据 -->
+            <tr><td><input type="checkbox"></td><td>张三</td><td>368149257038</td><td>510104******345678</td><td>158****3456</td><td>正常</td><td class="status-abnormal">异常</td><td>正常</td><td><button class="op-btn">详情</button><button class="op-btn op-btn-primary" onclick="goToWorkbench()">修改</button></td></tr>
+            <tr><td><input type="checkbox"></td><td>张三</td><td>521907368401</td><td>610103******901234</td><td>177****7890</td><td>正常</td><td>正常</td><td class="status-abnormal">异常</td><td><button class="op-btn">详情</button><button class="op-btn op-btn-primary" onclick="goToWorkbench()">修改</button></td></tr>
+        </tbody>
+    </table>
+
+    <div style="font-size:12px; margin-top:10px; color:#666;">
+        总共 10 条记录，每页显示 10 ▼ 条记录
+    </div>
+
+    <div class="footer-bar">
+        <div class="cib-logo">
+            <span style="color:#004098; font-size:20px;">◎</span> 兴业银行 <span style="font-size:10px; color:#999; font-weight:normal;">INDUSTRIAL BANK CO.,LTD.</span>
+        </div>
+        <div class="pagination">
+            <span class="page-btn">&lt;</span>
+            <span class="page-btn" style="background:#004098; color:white; border-color:#004098;">1</span>
+            <span class="page-btn">&gt;</span>
+            共 1 页，跳到第 <input type="text" value="1" style="width:20px; text-align:center;"> 页
+        </div>
+    </div>
+
+    <script>
+        // 核心跳转逻辑
+        function goToWorkbench() {
+            // 这里假设您上一个demo保存的文件名是 workbench_demo.html
+            // 如果是在同一个文件夹下，直接跳转
+            // 如果是演示，可以弹个窗提示，或者直接替换页面内容
+            
+            // 方式一：尝试直接跳转 (最真实)
+            // window.location.href = 'workbench_demo.html';
+
+            // 方式二：为了演示方便，如果文件不存在，我弹个窗
+            // 建议您演示时使用方式一，并确保两个文件在一起。
+            // 这里为了您预览方便，我写一个模拟跳转的逻辑（实际代码请用 window.location.href = ...）
+            
+            try {
+                // 尝试跳转
+                window.location.href = 'workbench_demo.html';
+            } catch(e) {
+                alert("请确保将上一个Demo保存为 workbench_demo.html 并放在同一目录下！");
+            }
+        }
+
+        function doSearch() {
+            const btn = document.querySelector('.btn-query');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '⏳ 查询中...';
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                alert("查询数据已更新！发现 3 个异常状态客户。");
+            }, 500);
+        }
+    </script>
+</body>
+</html>

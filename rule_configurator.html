@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>红绿灯智能规则配置引擎 (Low-Code Studio)</title>
+    <style>
+        :root {
+            --primary: #004098;
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --border: #d9d9d9;
+            --tag-bg: #e6f7ff;
+            --tag-color: #004098;
+            --risk-bg: #fff1f0;
+            --risk-color: #cf1322;
+        }
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        /* 顶部导航 */
+        .header { height: 60px; background: var(--primary); color: white; display: flex; align-items: center; padding: 0 20px; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+        .header h1 { font-size: 18px; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .header .actions button { background: #1890ff; border: none; color: white; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .header .actions button:hover { background: #40a9ff; }
+        .header .actions button.publish { background: #52c41a; }
+        .header .actions button.publish:hover { background: #73d13d; }
+
+        /* 主布局 */
+        .main { flex: 1; display: flex; padding: 20px; gap: 20px; overflow: hidden; }
+        
+        /* 左侧：标签库 */
+        .sidebar { width: 280px; background: var(--card-bg); border-radius: 8px; padding: 15px; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .sidebar h3 { margin: 0 0 15px 0; font-size: 14px; color: #666; text-transform: uppercase; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        
+        .draggable-item { padding: 10px 15px; margin-bottom: 10px; background: white; border: 1px solid var(--border); border-radius: 4px; cursor: grab; display: flex; align-items: center; gap: 8px; transition: 0.2s; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+        .draggable-item:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .draggable-item:active { cursor: grabbing; }
+        .draggable-item .icon { font-size: 16px; }
+        .draggable-item .code { font-size: 10px; color: #999; margin-left: auto; }
+
+        /* 中间：配置画布 */
+        .canvas { flex: 1; background: var(--card-bg); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow-y: auto; }
+        .canvas-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        
+        .control-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        
+        .control-point { background: #fafafa; border: 2px dashed #d9d9d9; border-radius: 8px; padding: 15px; transition: 0.3s; min-height: 120px; display: flex; flex-direction: column; }
+        .control-point.drag-over { border-color: var(--primary); background: #e6f7ff; }
+        .control-point h4 { margin: 0 0 10px 0; display: flex; align-items: center; gap: 8px; color: #333; }
+        
+        .rule-container { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; }
+        .rule-tag { background: var(--risk-bg); color: var(--risk-color); border: 1px solid #ffa39e; padding: 4px 8px; border-radius: 4px; font-size: 12px; display: flex; align-items: center; gap: 5px; animation: popIn 0.3s; }
+        .rule-tag .remove { cursor: pointer; opacity: 0.6; font-weight: bold; }
+        .rule-tag .remove:hover { opacity: 1; }
+
+        /* 右侧：实时代码预览 */
+        .code-panel { width: 300px; background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 15px; font-family: 'Consolas', monospace; font-size: 12px; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .code-content { flex: 1; overflow-y: auto; white-space: pre-wrap; }
+        .json-key { color: #9cdcfe; }
+        .json-string { color: #ce9178; }
+        .json-bool { color: #569cd6; }
+
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        /* 提示条 */
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 10px 20px; border-radius: 4px; opacity: 0; transition: 0.3s; pointer-events: none; z-index: 1000; }
+        .toast.show { opacity: 1; top: 70px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>
+            <span style="font-size:24px;">🚦</span> 
+            红绿灯 · 智能规则配置引擎
+            <span style="font-size:12px; background:rgba(255,255,255,0.2); padding:2px 8px; border-radius:4px; margin-left:10px;">Low-Code Studio</span>
+        </h1>
+        <div class="actions">
+            <button onclick="resetRules()">重置 (Reset)</button>
+            <button class="publish" onclick="publishRules()">🚀 发布生效 (Deploy)</button>
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- 左侧：标签源 -->
+        <div class="sidebar">
+            <h3>📦 风险标签库 (Drag Source)</h3>
+            <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-id="OVERDUE" data-name="客户级逾期">
+                <span class="icon">⏰</span> 客户级逾期 (M1)
+                <span class="code">OVERDUE</span>
+            </div>
+            <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-id="AML" data-name="反洗钱高风险">
+                <span class="icon">☢️</span> 反洗钱高风险
+                <span class="code">AML</span>
+            </div>
+            <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-id="ID_EXPIRED" data-name="证件过期">
+                <span class="icon">🪪</span> 证件过期
+                <span class="code">ID_EXP</span>
+            </div>
+            <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-id="INFO_MISSING" data-name="九要素缺失">
+                <span class="icon">📝</span> 九要素缺失
+                <span class="code">INFO_MISS</span>
+            </div>
+            <div class="draggable-item" draggable="true" ondragstart="drag(event)" data-id="FRAUD" data-name="疑似欺诈">
+                <span class="icon">🎭</span> 疑似欺诈
+                <span class="code">FRAUD</span>
+            </div>
+            
+            <div style="margin-top:auto; padding:10px; background:#e6f7ff; border:1px solid #91d5ff; border-radius:4px; font-size:12px; color:#004098;">
+                <strong>💡 操作指引：</strong><br>
+                将上方的“风险标签”拖拽到右侧的“管控点”盒子中，即可建立阻断规则。
+            </div>
+        </div>
+
+        <!-- 中间：配置画布 -->
+        <div class="canvas">
+            <div class="canvas-header">
+                <h3 style="margin:0;">🛠️ 业务管控点配置 (Configuration Canvas)</h3>
+                <span style="font-size:12px; color:#666;">状态: <span style="color:green;">● 在线编辑中</span></span>
+            </div>
+
+            <div class="control-grid">
+                <!-- 管控点 1 -->
+                <div class="control-point" ondrop="drop(event)" ondragover="allowDrop(event)" data-point="CONSUME">
+                    <h4>💳 消费交易 (Consume)</h4>
+                    <div class="rule-container" id="container-CONSUME">
+                        <!-- 规则将落在这里 -->
+                    </div>
+                </div>
+
+                <!-- 管控点 2 -->
+                <div class="control-point" ondrop="drop(event)" ondragover="allowDrop(event)" data-point="CASH">
+                    <h4>🏧 取现/转账 (Cash Out)</h4>
+                    <div class="rule-container" id="container-CASH"></div>
+                </div>
+
+                <!-- 管控点 3 -->
+                <div class="control-point" ondrop="drop(event)" ondragover="allowDrop(event)" data-point="NEW_CARD">
+                    <h4>📝 新卡申请 (New Card)</h4>
+                    <div class="rule-container" id="container-NEW_CARD"></div>
+                </div>
+
+                <!-- 管控点 4 -->
+                <div class="control-point" ondrop="drop(event)" ondragover="allowDrop(event)" data-point="ADJUST_LIMIT">
+                    <h4>📈 额度调整 (Adjust Limit)</h4>
+                    <div class="rule-container" id="container-ADJUST_LIMIT"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：代码预览 -->
+        <div class="code-panel">
+            <div style="border-bottom:1px solid #333; padding-bottom:10px; margin-bottom:10px; font-weight:bold;">
+                💻 实时规则引擎 (JSON Preview)
+            </div>
+            <div class="code-content" id="jsonOutput">
+                // 等待配置...
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">✅ 规则已发布，全行实时生效！</div>
+
+    <script>
+        // 数据模型
+        let rulesConfig = {
+            "CONSUME": [],
+            "CASH": [],
+            "NEW_CARD": [],
+            "ADJUST_LIMIT": []
+        };
+
+        // 初始化显示
+        updateJson();
+
+        // 拖拽开始
+        function drag(ev) {
+            ev.dataTransfer.setData("id", ev.target.dataset.id);
+            ev.dataTransfer.setData("name", ev.target.dataset.name);
+        }
+
+        // 允许放置
+        function allowDrop(ev) {
+            ev.preventDefault();
+            // 高亮效果
+            ev.currentTarget.classList.add('drag-over');
+        }
+
+        // 拖拽离开
+        document.querySelectorAll('.control-point').forEach(el => {
+            el.addEventListener('dragleave', () => {
+                el.classList.remove('drag-over');
+            });
+        });
+
+        // 放置处理
+        function drop(ev) {
+            ev.preventDefault();
+            // 找到放置的目标容器（处理事件冒泡）
+            let targetPoint = ev.target.closest('.control-point');
+            targetPoint.classList.remove('drag-over');
+
+            let tagId = ev.dataTransfer.getData("id");
+            let tagName = ev.dataTransfer.getData("name");
+            let pointKey = targetPoint.dataset.point;
+
+            // 检查重复
+            if (rulesConfig[pointKey].includes(tagId)) {
+                showToast("⚠️ 该规则已存在，无需重复添加", "orange");
+                return;
+            }
+
+            // 更新数据
+            rulesConfig[pointKey].push(tagId);
+
+            // 更新UI
+            renderTag(targetPoint.querySelector('.rule-container'), tagId, tagName, pointKey);
+            updateJson();
+        }
+
+        // 渲染标签
+        function renderTag(container, id, name, pointKey) {
+            let tag = document.createElement('div');
+            tag.className = 'rule-tag';
+            tag.innerHTML = `
+                <span>🚫 ${name}</span>
+                <span class="remove" onclick="removeRule('${pointKey}', '${id}', this)">×</span>
+            `;
+            container.appendChild(tag);
+        }
+
+        // 删除规则
+        function removeRule(pointKey, tagId, el) {
+            // 更新数据
+            rulesConfig[pointKey] = rulesConfig[pointKey].filter(id => id !== tagId);
+            // 更新UI
+            el.parentElement.remove();
+            updateJson();
+        }
+
+        // 更新JSON预览
+        function updateJson() {
+            let output = {
+                "version": "v" + Date.now(),
+                "updatedAt": new Date().toISOString(),
+                "rules": rulesConfig
+            };
+            
+            // 简单的语法高亮
+            let jsonStr = JSON.stringify(output, null, 2);
+            // 简单的颜色替换 (仅用于演示)
+            jsonStr = jsonStr.replace(/"(.*?)":/g, '<span class="json-key">"$1":</span>');
+            jsonStr = jsonStr.replace(/: "(.*?)"/g, ': <span class="json-string">"$1"</span>');
+            
+            document.getElementById('jsonOutput').innerHTML = jsonStr;
+        }
+
+        // 发布按钮
+        function publishRules() {
+            // 模拟发布过程
+            let btn = document.querySelector('.publish');
+            let originalText = btn.innerText;
+            
+            btn.innerText = "⏳ 发布中...";
+            btn.style.opacity = 0.7;
+            
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.style.opacity = 1;
+                showToast("✅ 规则已发布，全行实时生效！", "#52c41a");
+                
+                // 在JSON里加一条日志
+                let logDiv = document.createElement('div');
+                logDiv.style.color = '#52c41a';
+                logDiv.style.marginTop = '10px';
+                logDiv.innerText = `> [System] Rules deployed successfully to Production Environment.`;
+                document.getElementById('jsonOutput').appendChild(logDiv);
+                
+            }, 1000);
+        }
+
+        function resetRules() {
+            rulesConfig = { "CONSUME": [], "CASH": [], "NEW_CARD": [], "ADJUST_LIMIT": [] };
+            document.querySelectorAll('.rule-container').forEach(el => el.innerHTML = '');
+            updateJson();
+        }
+
+        function showToast(msg, color) {
+            let toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.background = color || "#333";
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,278 @@
+<Html>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>红绿灯智能决策组件 v2.0 (多标签并行版)</title>
+    <style>
+        :root { --primary: #004098; --bg: #f0f2f5; --card: #fff; --red: #ff4d4f; --green: #52c41a; --yellow: #faad14; }
+        body { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        /* 头部 */
+        .header { grid-column: 1 / -1; background: var(--primary); color: #fff; padding: 20px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,64,152,0.2); }
+        .header h1 { margin: 0; font-size: 22px; }
+        .header .badge { background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 4px; font-size: 12px; }
+
+        /* 面板 */
+        .panel { background: var(--card); padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .panel h3 { margin: 0 0 15px 0; padding-bottom: 10px; border-bottom: 1px solid #eee; color: var(--primary); font-size: 16px; display: flex; justify-content: space-between; }
+        
+        /* 标签选择区 (核心改进：多选) */
+        .tag-group { margin-bottom: 20px; }
+        .tag-title { font-size: 13px; color: #888; margin-bottom: 8px; font-weight: bold; }
+        .tag-container { display: flex; flex-wrap: wrap; gap: 10px; }
+        
+        /* 隐形Checkbox美化 */
+        .tag-checkbox { display: none; }
+        .tag-label { 
+            padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 4px; cursor: pointer; font-size: 13px; transition: all 0.2s; user-select: none; position: relative;
+        }
+        .tag-label:hover { border-color: var(--primary); color: var(--primary); }
+        /* 选中状态 */
+        .tag-checkbox:checked + .tag-label { background: #e6f7ff; border-color: var(--primary); color: var(--primary); font-weight: bold; }
+        /* 风险标签选中变红 */
+        .risk-tag:checked + .tag-label { background: #fff1f0; border-color: var(--red); color: var(--red); }
+        /* 身份标签选中变金 */
+        .vip-tag:checked + .tag-label { background: #fffbe6; border-color: var(--yellow); color: #d48806; }
+
+        /* 动作按钮网格 */
+        .action-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .btn { padding: 12px; border: 1px solid #d9d9d9; background: #fff; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+        .btn:hover { border-color: var(--primary); color: var(--primary); box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .btn:active { transform: scale(0.98); }
+
+        /* 结果展示 */
+        .result-area { margin-top: 20px; text-align: center; padding: 20px; background: #fafafa; border-radius: 8px; border: 1px dashed #d9d9d9; }
+        .traffic-light { width: 60px; height: 60px; border-radius: 50%; background: #ddd; margin: 0 auto 10px; transition: 0.3s; box-shadow: inset 0 0 10px rgba(0,0,0,0.1); }
+        .traffic-light.red { background: var(--red); box-shadow: 0 0 20px var(--red); }
+        .traffic-light.green { background: var(--green); box-shadow: 0 0 20px var(--green); }
+        .traffic-light.yellow { background: var(--yellow); box-shadow: 0 0 20px var(--yellow); }
+        
+        .res-code { font-family: monospace; font-size: 20px; font-weight: bold; }
+        .res-desc { font-size: 14px; color: #666; margin-top: 5px; }
+        .res-detail { font-size: 12px; color: #999; margin-top: 5px; text-align: left; background: #fff; padding: 10px; border-radius: 4px; }
+
+        /* 代码控制台 */
+        .console { background: #282c34; color: #abb2bf; padding: 15px; border-radius: 6px; height: 180px; overflow-y: auto; font-family: Consolas, monospace; font-size: 12px; margin-top: 20px; }
+        .log-line { margin-bottom: 4px; border-bottom: 1px solid #3e4451; padding-bottom: 2px; }
+        .json-key { color: #e06c75; } .json-val { color: #98c379; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>红绿灯智能决策组件 v2.0</h1>
+        <div style="font-size: 12px; opacity: 0.8;">Enterprise Customer Status Decision Component (Parallel Tags)</div>
+    </div>
+    <div class="badge">技术组件赛道专用</div>
+</div>
+
+<div class="container">
+    <!-- 左侧：全量标签输入 (并行) -->
+    <div class="panel">
+        <h3>
+            1. 客户全景画像 (Parallel Tags)
+            <button onclick="resetTags()" style="font-size:12px; padding:2px 8px; cursor:pointer;">重置</button>
+        </h3>
+        
+        <!-- 身份体系 (绿灯源) -->
+        <div class="tag-group">
+            <div class="tag-title">【身份体系】(多选)</div>
+            <div class="tag-container">
+                <input type="checkbox" id="id_black" class="tag-checkbox vip-tag" value="BLACK">
+                <label for="id_black" class="tag-label">百夫长黑金</label>
+
+                <input type="checkbox" id="id_private" class="tag-checkbox vip-tag" value="PRIVATE">
+                <label for="id_private" class="tag-label">私人银行</label>
+
+                <input type="checkbox" id="id_plat" class="tag-checkbox vip-tag" value="PLATINUM">
+                <label for="id_plat" class="tag-label">白金客户</label>
+
+                <input type="checkbox" id="id_normal" class="tag-checkbox" value="NORMAL" checked>
+                <label for="id_normal" class="tag-label">普通客户</label>
+            </div>
+        </div>
+
+        <!-- 管控体系 (红灯源) - 严格对照Excel -->
+        <div class="tag-group">
+            <div class="tag-title">【管控体系】(多选 - 风险叠加)</div>
+            <div class="tag-container">
+                <input type="checkbox" id="risk_overdue" class="tag-checkbox risk-tag" value="OVERDUE">
+                <label for="risk_overdue" class="tag-label">客户级逾期</label>
+
+                <input type="checkbox" id="risk_aml" class="tag-checkbox risk-tag" value="AML">
+                <label for="risk_aml" class="tag-label">反洗钱高风险</label>
+
+                <input type="checkbox" id="risk_9elem" class="tag-checkbox risk-tag" value="9_ELEM">
+                <label for="risk_9elem" class="tag-label">九要素不合规</label>
+
+                <input type="checkbox" id="risk_judicial" class="tag-checkbox risk-tag" value="JUDICIAL">
+                <label for="risk_judicial" class="tag-label">账户涉案查控</label>
+
+                <input type="checkbox" id="risk_stop_inst" class="tag-checkbox risk-tag" value="STOP_INST">
+                <label for="risk_stop_inst" class="tag-label">停止分期业务</label>
+            </div>
+        </div>
+        
+        <div style="background:#fffbe6; padding:10px; font-size:12px; color:#d48806; border-radius:4px;">
+            <strong>演示剧本：</strong><br>
+            1. 勾选 [百夫长] + [九要素不合规] -> 点击 [新发卡] (红灯，合规底线)<br>
+            2. 保持上一步 -> 点击 [消费] (绿灯，场景差异化)<br>
+            3. 勾选 [百夫长] + [客户级逾期] -> 点击 [消费] (黄灯，触发VIP保护仲裁)
+        </div>
+    </div>
+
+    <!-- 右侧：业务触发与结果 -->
+    <div class="panel">
+        <h3>2. 业务场景触发 (Trigger)</h3>
+        <div class="action-grid">
+            <button class="btn" onclick="checkStatus('CONSUME')">💳 消费</button>
+            <button class="btn" onclick="checkStatus('CASH')">🏧 取现/转出</button>
+            <button class="btn" onclick="checkStatus('INSTALLMENT')">📅 分期</button>
+            <button class="btn" onclick="checkStatus('ADJUST_LIMIT')">📈 调额</button>
+            <button class="btn" onclick="checkStatus('NEW_CARD')">📝 新发卡</button>
+            <button class="btn" onclick="checkStatus('ACTIVATE')">🔑 激活</button>
+        </div>
+
+        <div class="result-area">
+            <div id="light" class="traffic-light"></div>
+            <div id="resCode" class="res-code">READY</div>
+            <div id="resDesc" class="res-desc">等待指令...</div>
+            <div id="resDetail" class="res-detail" style="display:none;"></div>
+        </div>
+
+        <div class="console" id="console">
+            <div class="log-line">> Component initialized. Waiting for API calls...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 核心配置：完全对照Excel图表 ---
+    // 定义每个风险标签会拦截哪些动作 (Block List)
+    const RISK_RULES = {
+        'OVERDUE': ['CONSUME', 'CASH', 'INSTALLMENT', 'ADJUST_LIMIT', 'NEW_CARD'], // 逾期：拦消费、取现、分期、调额、新卡
+        'AML': ['CONSUME', 'CASH', 'INSTALLMENT', 'ADJUST_LIMIT', 'NEW_CARD', 'ACTIVATE'], // 反洗钱：全拦
+        'JUDICIAL': ['CONSUME', 'CASH', 'INSTALLMENT', 'ADJUST_LIMIT', 'NEW_CARD', 'ACTIVATE'], // 涉案：全拦
+        '9_ELEM': ['NEW_CARD', 'ADJUST_LIMIT', 'ACTIVATE'], // 九要素：只拦新业务，不拦消费！(场景差异化)
+        'STOP_INST': ['INSTALLMENT', 'CASH', 'ADJUST_LIMIT'] // 停止分期：只拦分期类，不拦消费
+    };
+
+    // 定义动作名称映射
+    const ACTION_NAMES = {
+        'CONSUME': '消费交易', 'CASH': '取现转账', 'INSTALLMENT': '分期办理',
+        'ADJUST_LIMIT': '额度调整', 'NEW_CARD': '新卡申请', 'ACTIVATE': '卡片激活'
+    };
+
+    function resetTags() {
+        document.querySelectorAll('.tag-checkbox').forEach(cb => cb.checked = false);
+        document.getElementById('id_normal').checked = true;
+        log("Tags reset to default.");
+    }
+
+    function checkStatus(action) {
+        // 1. 获取所有勾选的标签
+        const selectedRisks = Array.from(document.querySelectorAll('.risk-tag:checked')).map(cb => cb.value);
+        const selectedVips = Array.from(document.querySelectorAll('.vip-tag:checked')).map(cb => cb.value);
+        
+        // 判断是否为高价值客户 (用于仲裁)
+        const isHighValue = selectedVips.includes('BLACK') || selectedVips.includes('PRIVATE');
+
+        // 2. 核心决策逻辑 (Decision Engine)
+        let finalStatus = 'GREEN';
+        let finalCode = 'G-00';
+        let finalMsg = '交易允许';
+        let blockReasons = [];
+
+        // 遍历所有风险标签，看是否有拦截
+        selectedRisks.forEach(risk => {
+            if (RISK_RULES[risk] && RISK_RULES[risk].includes(action)) {
+                blockReasons.push(risk);
+            }
+        });
+
+        // 3. 结果判定与仲裁 (Arbitration)
+        if (blockReasons.length > 0) {
+            // 默认红灯
+            finalStatus = 'RED';
+            finalCode = 'R-' + blockReasons[0]; // 取第一个阻断原因
+            finalMsg = `拦截原因: ${mapReason(blockReasons[0])}`;
+
+            // --- 潘总的“冲突仲裁”逻辑 ---
+            // 如果是高价值客户，且不是“反洗钱/涉案”这种硬伤，尝试触发黄灯预警
+            if (isHighValue && !blockReasons.includes('AML') && !blockReasons.includes('JUDICIAL')) {
+                finalStatus = 'YELLOW';
+                finalCode = 'W-VIP';
+                finalMsg = `触发VIP保护机制 (原阻断: ${mapReason(blockReasons[0])})`;
+            }
+        } else {
+            // 绿灯，计算服务等级
+            if (selectedVips.includes('BLACK')) { finalCode = 'V-SSS'; finalMsg = '尊享通道 (免审)'; }
+            else if (selectedVips.includes('PRIVATE')) { finalCode = 'V-SS'; finalMsg = '私行通道'; }
+            else { finalCode = 'G-00'; finalMsg = '标准通过'; }
+        }
+
+        // 4. 更新UI
+        updateUI(finalStatus, finalCode, finalMsg, blockReasons, action);
+        
+        // 5. 生成JSON日志
+        logJson(action, finalStatus, finalCode, selectedRisks, selectedVips);
+    }
+
+    function mapReason(code) {
+        const map = {'OVERDUE':'逾期','AML':'反洗钱','JUDICIAL':'涉案','9_ELEM':'九要素','STOP_INST':'分期管控'};
+        return map[code] || code;
+    }
+
+    function updateUI(status, code, msg, reasons, action) {
+        const light = document.getElementById('light');
+        const resCode = document.getElementById('resCode');
+        const resDesc = document.getElementById('resDesc');
+        const resDetail = document.getElementById('resDetail');
+
+        light.className = 'traffic-light ' + status.toLowerCase();
+        resCode.innerText = code;
+        resCode.style.color = status === 'RED' ? '#ff4d4f' : (status === 'GREEN' ? '#52c41a' : '#faad14');
+        resDesc.innerText = msg;
+        
+        if (reasons.length > 0) {
+            resDetail.style.display = 'block';
+            resDetail.innerHTML = `<strong>命中规则:</strong> ${reasons.join(', ')} <br><strong>当前动作:</strong> ${ACTION_NAMES[action]}`;
+        } else {
+            resDetail.style.display = 'none';
+        }
+    }
+
+    function logJson(action, status, code, risks, vips) {
+        const consoleDiv = document.getElementById('console');
+        const time = new Date().toLocaleTimeString();
+        const json = {
+            traceId: 'T' + Date.now().toString().substr(-6),
+            action: action,
+            decision: status,
+            reasonCode: code,
+            inputTags: [...vips, ...risks] // 标签回流
+        };
+        
+        const html = `
+            <div class="log-line">> [${time}] API Response:</div>
+            <div class="log-line">{</div>
+            <div class="log-line">  <span class="json-key">"decision"</span>: <span class="json-val">"${status}"</span>,</div>
+            <div class="log-line">  <span class="json-key">"code"</span>: <span class="json-val">"${code}"</span>,</div>
+            <div class="log-line">  <span class="json-key">"tags"</span>: [${json.inputTags.join(', ')}]</div>
+            <div class="log-line">}</div>
+        `;
+        consoleDiv.innerHTML += html;
+        consoleDiv.scrollTop = consoleDiv.scrollHeight;
+    }
+
+    function log(msg) {
+        document.getElementById('console').innerHTML += `<div class="log-line">> ${msg}</div>`;
+    }
+</script>
+
+</body>
+</html>

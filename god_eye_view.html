@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全渠道客户状态透视仪 - 上帝视角</title>
+    <style>
+        :root {
+            --primary: #004098;
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --red: #ff4d4f;
+            --green: #52c41a;
+            --yellow: #faad14;
+            --gray: #bfbfbf;
+        }
+        body { margin: 0; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: var(--bg); color: #333; height: 100vh; display: flex; flex-direction: column; }
+        
+        /* 顶部搜索栏 */
+        .header { background: var(--primary); padding: 15px 30px; display: flex; align-items: center; justify-content: space-between; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .brand { font-size: 20px; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        .search-box { display: flex; gap: 10px; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 6px; }
+        .search-box input { background: transparent; border: none; color: white; padding: 5px 10px; outline: none; width: 250px; }
+        .search-box input::placeholder { color: rgba(255,255,255,0.6); }
+        .search-btn { background: white; color: var(--primary); border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+
+        /* 主内容 */
+        .main { flex: 1; padding: 30px; display: grid; grid-template-columns: 350px 1fr; gap: 30px; overflow: hidden; }
+        
+        /* 左侧：客户画像卡 */
+        .profile-card { background: var(--card); border-radius: 12px; padding: 30px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; }
+        .avatar { width: 100px; height: 100px; background: #e6f7ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; color: var(--primary); margin-bottom: 20px; border: 4px solid white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .cust-name { font-size: 24px; font-weight: bold; margin-bottom: 5px; }
+        .cust-id { color: #666; font-size: 14px; margin-bottom: 20px; }
+        
+        .tags-container { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 30px; }
+        .tag { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .tag-vip { background: #fffbe6; color: #d48806; border: 1px solid #ffe58f; }
+        .tag-risk { background: #fff1f0; color: #cf1322; border: 1px solid #ffa39e; }
+        .tag-info { background: #e6f7ff; color: #096dd9; border: 1px solid #91d5ff; }
+
+        .score-dial { width: 100%; background: #fafafa; padding: 15px; border-radius: 8px; margin-top: auto; }
+        .score-val { font-size: 32px; font-weight: bold; color: var(--primary); }
+        .score-label { font-size: 12px; color: #999; }
+
+        /* 右侧：上帝视角矩阵 */
+        .matrix-container { display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+        .matrix-header { font-size: 18px; font-weight: bold; border-left: 5px solid var(--primary); padding-left: 15px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .capability-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+        
+        /* 业务能力卡片 */
+        .cap-card { background: var(--card); border-radius: 10px; padding: 20px; position: relative; transition: 0.3s; border: 1px solid transparent; cursor: pointer; }
+        .cap-card:hover { transform: translateY(-5px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        
+        /* 状态灯光晕 */
+        .cap-card.status-green { border-top: 4px solid var(--green); }
+        .cap-card.status-red { border-top: 4px solid var(--red); background: #fff1f0; }
+        .cap-card.status-yellow { border-top: 4px solid var(--yellow); background: #fffbe6; }
+
+        .cap-icon { font-size: 24px; margin-bottom: 10px; }
+        .cap-title { font-size: 16px; font-weight: bold; margin-bottom: 5px; }
+        .cap-status { font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 5px; }
+        
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .dot-green { background: var(--green); box-shadow: 0 0 5px var(--green); }
+        .dot-red { background: var(--red); box-shadow: 0 0 5px var(--red); }
+        .dot-yellow { background: var(--yellow); box-shadow: 0 0 5px var(--yellow); }
+
+        /* 详情遮罩 (话术翻译) */
+        .detail-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,0.95); padding: 20px; border-radius: 10px; display: flex; flex-direction: column; justify-content: center; opacity: 0; transition: 0.2s; pointer-events: none; }
+        .cap-card:hover .detail-overlay { opacity: 1; pointer-events: auto; }
+        
+        .reason-code { font-size: 12px; color: #666; margin-bottom: 5px; }
+        .script-box { background: #f0f2f5; padding: 8px; border-radius: 4px; font-size: 12px; color: #333; line-height: 1.4; border-left: 3px solid #666; }
+
+        /* 底部状态栏 */
+        .footer { text-align: center; color: #999; font-size: 12px; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="brand">
+            <span>👁️</span> 全渠道客户状态透视仪 (God's Eye View)
+        </div>
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="输入客户号/姓名/手机号..." value="张三">
+            <button class="search-btn" onclick="switchCustomer()">查询</button>
+        </div>
+        <div style="font-size:12px;">
+            当前柜员: 018349 | 网点: 总行营业部
+        </div>
+    </div>
+
+    <div class="main">
+        <!-- 左侧：客户画像 -->
+        <div class="profile-card">
+            <div class="avatar" id="avatar">张</div>
+            <div class="cust-name" id="custName">张三</div>
+            <div class="cust-id">ID: 88392011 | 350***********1234</div>
+            
+            <div class="tags-container" id="tagContainer">
+                <!-- 标签动态生成 -->
+            </div>
+
+            <div class="score-dial">
+                <div class="score-label">综合信用评分</div>
+                <div class="score-val" id="scoreVal">720</div>
+                <div class="score-label">更新时间: 实时</div>
+            </div>
+        </div>
+
+        <!-- 右侧：能力矩阵 -->
+        <div class="matrix-container">
+            
+            <!-- 基础交易能力 -->
+            <div class="matrix-header">
+                <span>💳 基础交易能力 (Basic Transaction)</span>
+                <span style="font-size:12px; font-weight:normal; color:#666;">核心系统实时判定</span>
+            </div>
+            <div class="capability-grid" id="gridBasic">
+                <!-- 卡片动态生成 -->
+            </div>
+
+            <!-- 信贷经营能力 -->
+            <div class="matrix-header" style="margin-top:20px;">
+                <span>💰 信贷与经营能力 (Credit & Operation)</span>
+                <span style="font-size:12px; font-weight:normal; color:#666;">红绿灯组件赋能</span>
+            </div>
+            <div class="capability-grid" id="gridCredit">
+                <!-- 卡片动态生成 -->
+            </div>
+
+        </div>
+    </div>
+    
+    <div class="footer">数据来源：红绿灯统一管控组件 | 延迟：15ms</div>
+
+    <script>
+        // 模拟数据库
+        const MOCK_DB = {
+            "张三": {
+                name: "张三",
+                level: "白金客户",
+                score: 720,
+                tags: [
+                    { text: "白金客户", type: "vip" },
+                    { text: "九要素缺失", type: "info" }
+                ],
+                // 场景差异化：九要素缺失 -> 拦新业务，不拦消费
+                capabilities: {
+                    consume: { status: "green", reason: "正常", script: "先生您好，您的卡片状态正常，可放心使用。" },
+                    cash: { status: "green", reason: "正常", script: "取现额度充足，可正常办理。" },
+                    newCard: { status: "red", reason: "R-04 信息缺失", script: "抱歉，系统提示您的身份信息需更新（九要素），请先在柜面补录信息。" },
+                    installment: { status: "green", reason: "正常", script: "您是白金客户，今日办理分期享8折费率优惠。" },
+                    adjustLimit: { status: "red", reason: "R-06 信息缺失", script: "提额申请需先完善您的身份信息。" }
+                }
+            },
+            "李四": {
+                name: "李四",
+                level: "普通客户",
+                score: 550,
+                tags: [
+                    { text: "普通客户", type: "info" },
+                    { text: "逾期M1", type: "risk" }
+                ],
+                // 风险管控：逾期 -> 全拦
+                capabilities: {
+                    consume: { status: "red", reason: "R-01 逾期锁定", script: "抱歉，因账户存在逾期欠款，交易暂时受限。请您尽快还款。" },
+                    cash: { status: "red", reason: "R-01 逾期锁定", script: "抱歉，逾期状态下无法办理取现。" },
+                    newCard: { status: "red", reason: "R-01 逾期锁定", script: "当前状态无法申请新卡。" },
+                    installment: { status: "red", reason: "R-01 逾期锁定", script: "抱歉，您暂不符合分期办理条件。" },
+                    adjustLimit: { status: "red", reason: "R-01 逾期锁定", script: "暂无法调整额度。" }
+                }
+            },
+            "王五": {
+                name: "王五",
+                level: "百夫长黑金",
+                score: 950,
+                tags: [
+                    { text: "百夫长黑金", type: "vip" },
+                    { text: "证件过期", type: "risk" }
+                ],
+                // 冲突仲裁：黑金 + 证件过期 -> 黄灯 (VIP保护)
+                capabilities: {
+                    consume: { status: "yellow", reason: "W-09 证件过期(VIP)", script: "王先生，系统提示您证件已过期。鉴于您是黑金客户，我们为您临时授权交易，请您抽空更新证件。" },
+                    cash: { status: "yellow", reason: "W-09 证件过期(VIP)", script: "已为您临时授权取现，请尽快更新证件。" },
+                    newCard: { status: "red", reason: "R-03 证件过期", script: "抱歉，新卡申请必须持有有效证件，这是监管红线。" }, // 底线不让步
+                    installment: { status: "green", reason: "V-SSS 尊享", script: "尊贵的黑金卡主，您的分期申请已秒级获批。" },
+                    adjustLimit: { status: "green", reason: "V-SSS 尊享", script: "您的临时额度调整已生效。" }
+                }
+            }
+        };
+
+        let currentCust = "张三"; // 默认显示
+
+        function render() {
+            const data = MOCK_DB[currentCust];
+            if (!data) { alert("查无此人"); return; }
+
+            // 1. 渲染左侧画像
+            document.getElementById('custName').innerText = data.name;
+            document.getElementById('avatar').innerText = data.name[0];
+            document.getElementById('scoreVal').innerText = data.score;
+            
+            const tagContainer = document.getElementById('tagContainer');
+            tagContainer.innerHTML = '';
+            data.tags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = `tag tag-${tag.type}`;
+                span.innerText = tag.text;
+                tagContainer.appendChild(span);
+            });
+
+            // 2. 渲染右侧矩阵
+            renderGrid('gridBasic', [
+                { key: 'consume', icon: '🛒', title: '刷卡消费' },
+                { key: 'cash', icon: '🏧', title: '取现转账' }
+            ], data.capabilities);
+
+            renderGrid('gridCredit', [
+                { key: 'installment', icon: '📅', title: '账单分期' },
+                { key: 'newCard', icon: '💳', title: '新卡申请' },
+                { key: 'adjustLimit', icon: '📈', title: '额度调整' }
+            ], data.capabilities);
+        }
+
+        function renderGrid(containerId, items, caps) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            items.forEach(item => {
+                const cap = caps[item.key];
+                const colorClass = `status-${cap.status}`; // green, red, yellow
+                const dotClass = `dot-${cap.status}`;
+                const statusText = cap.status === 'green' ? '允许 (Allow)' : (cap.status === 'red' ? '禁止 (Block)' : '预警 (Warn)');
+                
+                const card = document.createElement('div');
+                card.className = `cap-card ${colorClass}`;
+                card.innerHTML = `
+                    <div class="cap-icon">${item.icon}</div>
+                    <div class="cap-title">${item.title}</div>
+                    <div class="cap-status">
+                        <span class="status-dot ${dotClass}"></span> ${statusText}
+                    </div>
+                    
+                    <!-- 悬停显示的详情 (翻译层) -->
+                    <div class="detail-overlay">
+                        <div class="reason-code"><strong>代码:</strong> ${cap.reason}</div>
+                        <div class="script-box">
+                            <strong>话术指引:</strong><br>
+                            ${cap.script}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function switchCustomer() {
+            const input = document.getElementById('searchInput').value;
+            if (MOCK_DB[input]) {
+                currentCust = input;
+                render();
+            } else {
+                alert("模拟库中只有：张三、李四、王五");
+            }
+        }
+
+        // 初始化
+        render();
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管控规则组合配置 - 兴业银行信用卡中心</title>
+    <style>
+        :root {
+            --header-bg: #407ec9;
+            --btn-blue: #409eff;
+            --border-color: #dcdfe6;
+            --text-primary: #303133;
+            --text-regular: #606266;
+            --bg-gray: #f2f6fc;
+        }
+
+        body { margin: 0; font-family: 'Microsoft YaHei', sans-serif; background: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- 顶部导航 --- */
+        .navbar { background: var(--header-bg); height: 45px; display: flex; align-items: flex-end; padding-left: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav-tab { padding: 8px 25px; color: rgba(255,255,255,0.8); font-size: 15px; font-weight: bold; cursor: pointer; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+        .nav-tab.active { background: #fff; color: #000; }
+        .nav-tab:not(.active):hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+        /* --- 主布局 --- */
+        .main-container { flex: 1; display: flex; padding: 20px; gap: 20px; overflow: hidden; }
+
+        /* 左侧：标签选择区 */
+        .left-panel { flex: 1; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; padding-right: 10px; }
+        
+        .search-area { border: 1px solid #ebeef5; padding: 15px; border-radius: 4px; background: #fff; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; }
+        .form-label { font-size: 12px; color: var(--text-regular); width: 80px; text-align: right; }
+        .form-input { flex: 1; height: 26px; border: 1px solid #dcdfe6; border-radius: 3px; padding: 0 5px; font-size: 12px; }
+        
+        .btn-group { display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px; }
+        .btn { padding: 4px 15px; border-radius: 3px; font-size: 12px; cursor: pointer; border: 1px solid transparent; font-weight: bold; }
+        .btn-query { background: #b3cceb; border-color: #99bbee; color: #003366; }
+        .btn-reset { background: #f4f4f5; border-color: #d3d4d6; color: var(--text-regular); }
+
+        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #ebeef5; margin-top: 10px; }
+        .data-table th { background: #407ec9; color: white; padding: 6px; font-weight: normal; border-right: 1px solid rgba(255,255,255,0.2); }
+        .data-table td { padding: 6px; border-bottom: 1px solid #ebeef5; text-align: center; color: var(--text-regular); }
+        .data-table tr:nth-child(even) { background: #fafafa; }
+        .data-table tr:hover, .data-table tr.selected { background: #e6f7ff; }
+
+        .op-btn { padding: 2px 8px; background: #333; color: white; border: none; border-radius: 2px; cursor: pointer; font-size: 11px; opacity: 0.7; }
+        .op-btn:hover { opacity: 1; }
+
+        /* 右侧：规则配置区 */
+        .right-panel { width: 550px; border: 1px solid #dcdfe6; border-radius: 4px; display: flex; flex-direction: column; background: #fff; box-shadow: -2px 0 8px rgba(0,0,0,0.05); }
+        .panel-content { flex: 1; overflow-y: auto; padding: 10px; }
+        
+        .group-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ebeef5; padding: 8px 0; margin-top: 10px; }
+        .group-title { font-weight: bold; font-size: 14px; color: #333; }
+        .select-all { font-size: 12px; color: #409eff; cursor: pointer; text-decoration: underline; }
+
+        .control-item { padding: 5px 0; font-size: 13px; display: flex; align-items: flex-start; }
+        .checkbox-wrapper { width: 20px; padding-top: 2px; }
+        .item-content { flex: 1; }
+        .item-label { font-weight: normal; color: #333; }
+
+        /* 衍生参数配置样式 (复刻截图) */
+        .param-box { background: #fdfdfd; border: 1px solid #eee; padding: 5px; margin-top: 5px; font-size: 12px; }
+        .param-row { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+        .radio-group { display: flex; gap: 8px; align-items: center; }
+        .input-mini { width: 50px; height: 18px; border: 1px solid #ccc; border-radius: 2px; padding: 0 2px; text-align: center; }
+        .unit { color: #909399; font-size: 12px; }
+
+        .panel-footer { border-top: 1px solid #dcdfe6; padding: 10px; display: flex; justify-content: flex-end; gap: 10px; background: #f2f6fc; }
+        .footer-btn { padding: 6px 20px; border-radius: 3px; border: 1px solid #dcdfe6; cursor: pointer; font-size: 13px; }
+        .btn-submit { background: #409eff; color: white; border-color: #409eff; }
+        .btn-clear { background: #fff; }
+
+        /* 气泡提示 */
+        .tooltip { position: absolute; background: #e6f7ff; border: 1px solid #409eff; color: #409eff; padding: 5px 10px; border-radius: 4px; font-size: 12px; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.1); animation: bounce 2s infinite; }
+        .tooltip::after { content: ''; position: absolute; top: 100%; left: 20px; border-width: 6px 6px 0; border-style: solid; border-color: #409eff transparent transparent transparent; }
+        
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- 导航 -->
+    <div class="navbar">
+        <div class="nav-tab">管控标签管理</div>
+        <div class="nav-tab">管控状态查询</div>
+        <div class="nav-tab">管控点配置</div>
+        <div class="nav-tab active">管控规则配置</div>
+        <div class="nav-tab">管控分析及日志</div>
+    </div>
+
+    <div class="main-container">
+        <!-- 左侧：标签列表 -->
+        <div class="left-panel">
+            <!-- 上半部分：客户级 -->
+            <div class="search-area">
+                <div class="form-row">
+                    <div class="form-label">标签一级维度:</div> <select class="form-input"><option>客户</option></select>
+                    <div class="form-label">二级维度:</div> <select class="form-input"></select>
+                    <div class="form-label">三级维度:</div> <select class="form-input"></select>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">管控标签名称:</div> <input type="text" class="form-input" value="账单分期">
+                    <div class="btn-group">
+                        <button class="btn btn-query">🖥 搜索</button>
+                        <button class="btn btn-reset">⚠️ 重置</button>
+                    </div>
+                </div>
+                
+                <!-- 气泡提示 -->
+                <div class="tooltip" style="top: 130px; left: 180px;">支持按标签分类选择<br>进行大类配制</div>
+
+                <table class="data-table">
+                    <thead><tr><th width="30">序号</th><th>标签名称</th><th>标签编号</th><th>一级</th><th>二级</th><th>三级</th><th width="80">操作</th></tr></thead>
+                    <tbody>
+                        <tr onclick="selectRow(this)"><td>1</td><td>不允许账单分期</td><td>XXXXXXXX</td><td>客户</td><td>分期类</td><td>账单分期限制</td><td><button class="op-btn">管控规则配置</button></td></tr>
+                        <tr onclick="selectRow(this)"><td>2</td><td>不允许大额账单分期</td><td>XXXXXXXX</td><td>客户</td><td>分期类</td><td>账单分期限制</td><td><button class="op-btn">管控规则配置</button></td></tr>
+                        <tr onclick="selectRow(this)"><td>3</td><td>新增账单分期数限制</td><td>XXXXXXXX</td><td>客户</td><td>分期类</td><td>账单分期限制</td><td><button class="op-btn">管控规则配置</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 下半部分：卡片级 -->
+            <div class="search-area">
+                <div class="form-row">
+                    <div class="form-label">标签一级维度:</div> <select class="form-input"><option>卡片</option></select>
+                    <div class="form-label">二级维度:</div> <select class="form-input"><option>风险管控类</option></select>
+                    <div class="form-label">三级维度:</div> <select class="form-input"></select>
+                </div>
+                <div class="form-row">
+                    <div class="form-label">管控标签名称:</div> <input type="text" class="form-input">
+                    <div class="btn-group">
+                        <button class="btn btn-query">🖥 搜索</button>
+                        <button class="btn btn-reset">⚠️ 重置</button>
+                    </div>
+                </div>
+
+                <table class="data-table">
+                    <thead><tr><th width="30">序号</th><th>标签名称</th><th>标签编号</th><th>一级</th><th>二级</th><th>三级</th><th width="80">操作</th></tr></thead>
+                    <tbody>
+                        <tr onclick="selectRow(this)"><td>1</td><td>疑似欺诈</td><td>XXXXXXXX</td><td>卡片</td><td>风险管控</td><td>欺诈风险防控</td><td><button class="op-btn">管控规则配置</button></td></tr>
+                        <tr onclick="selectRow(this)"><td>2</td><td>虚假资料</td><td>XXXXXXXX</td><td>卡片</td><td>风险管控</td><td>欺诈风险防控</td><td><button class="op-btn">管控规则配置</button></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 右侧：配置面板 -->
+        <div class="right-panel">
+            <div class="panel-content">
+                
+                <!-- 卡片运营 -->
+                <div class="group-header">
+                    <span class="group-title">卡片运营管理</span>
+                    <span class="select-all" onclick="toggleGroup(this)">全选 ▲</span>
+                </div>
+                <div class="group-body">
+                    <div class="control-item"><div class="checkbox-wrapper"><input type="checkbox"></div> <div class="item-content">新发卡</div></div>
+                    <div class="control-item"><div class="checkbox-wrapper"><input type="checkbox"></div> <div class="item-content">挂失</div></div>
+                    <div class="control-item"><div class="checkbox-wrapper"><input type="checkbox"></div> <div class="item-content">换卡</div></div>
+                    <div class="control-item"><div class="checkbox-wrapper"><input type="checkbox"></div> <div class="item-content">续卡</div></div>
+                    <div class="control-item"><div class="checkbox-wrapper"><input type="checkbox"></div> <div class="item-content">销卡销户</div></div>
+                </div>
+
+                <!-- 额度管理 (核心亮点) -->
+                <div class="group-header">
+                    <span class="group-title">额度管理</span>
+                    <span class="select-all" onclick="toggleGroup(this)">全选 ▲</span>
+                </div>
+                <div class="group-body">
+                    <div class="control-item">
+                        <div class="checkbox-wrapper"><input type="checkbox"></div> 
+                        <div class="item-content"><b>固定额度</b></div>
+                    </div>
+                    
+                    <div style="margin-left: 25px;">
+                        <!-- 调额配置 -->
+                        <div class="control-item">
+                            <div class="checkbox-wrapper"><input type="radio" name="limit_adj"></div> 
+                            <div class="item-content">调额</div>
+                            <div class="param-box">
+                                <div class="param-row">
+                                    <span class="unit">比例</span> 
+                                    <div class="radio-group">
+                                        <label><input type="radio" name="ratio1">20%</label>
+                                        <label><input type="radio" name="ratio1">50%</label>
+                                        <label><input type="radio" name="ratio1">70%</label>
+                                    </div>
+                                </div>
+                                <div class="param-row">
+                                    <span class="unit">金额</span> 
+                                    <div class="radio-group">
+                                        <label><input type="radio" name="amt1">5,000元</label>
+                                        <label><input type="radio" name="amt1">10,000元</label>
+                                    </div>
+                                </div>
+                                <div class="param-row">
+                                    <span class="unit">次数</span> 
+                                    <div class="radio-group">
+                                        <label><input type="radio" name="cnt1">2次</label>
+                                        <label><input type="radio" name="cnt1">3次</label>
+                                        <label><input type="radio" name="cnt1">5次</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 提额配置 (右侧) -->
+                        <div class="control-item" style="position:relative; top:-90px; left:220px;">
+                            <div class="checkbox-wrapper"><input type="radio" name="limit_adj"></div> 
+                            <div class="item-content">提额</div>
+                            <div class="param-box">
+                                <div class="param-row">
+                                    <span class="unit">比例</span> <label><input type="radio">20%</label> <label><input type="radio">50%</label>
+                                </div>
+                                <div class="param-row">
+                                    <span class="unit">金额</span> <label><input type="radio">5,000</label> <label><input type="radio">10,000</label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 降额配置 -->
+                        <div class="control-item" style="margin-top:-70px;">
+                            <div class="checkbox-wrapper"><input type="radio" name="limit_adj"></div> 
+                            <div class="item-content">降额</div>
+                            <div class="param-box">
+                                <div class="param-row">
+                                    <span class="unit">比例</span> <label><input type="radio">20%</label> <label><input type="radio">50%</label> <label><input type="radio">70%</label>
+                                </div>
+                                <div class="param-row">
+                                    <span class="unit">金额</span> <label><input type="radio">5,000</label> <label><input type="radio">10,000</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 分期交易 -->
+                <div class="group-header">
+                    <span class="group-title">分期交易</span>
+                    <span class="select-all" onclick="toggleGroup(this)">全选 ▲</span>
+                </div>
+                <div class="group-body" style="height:100px;"></div>
+
+            </div>
+            
+            <div class="panel-footer">
+                <button class="footer-btn">保存</button>
+                <button class="footer-btn btn-clear">清空</button>
+                <button class="footer-btn btn-submit" onclick="alert('规则配置已生效！')">🚀 提交</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function selectRow(tr) {
+            // 清除其他选中
+            document.querySelectorAll('.data-table tr').forEach(r => r.classList.remove('selected'));
+            tr.classList.add('selected');
+            
+            // 模拟右侧面板刷新 (闪烁一下)
+            const rightPanel = document.querySelector('.panel-content');
+            rightPanel.style.opacity = '0.5';
+            setTimeout(() => {
+                rightPanel.style.opacity = '1';
+            }, 200);
+        }
+
+        function toggleGroup(btn) {
+            // 简单的全选模拟
+            const group = btn.parentElement.nextElementSibling;
+            const inputs = group.querySelectorAll('input[type="checkbox"]');
+            inputs.forEach(input => input.checked = !input.checked);
+        }
+    </script>
+</body>
+</html>

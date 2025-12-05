@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>兴业银行 - 红绿灯统一管控平台</title>
+    <style>
+        :root {
+            --cib-blue: #004098;
+            --sidebar-width: 240px;
+            --header-height: 60px;
+            --bg-gray: #f0f2f5;
+        }
+        
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+
+        /* --- 顶部通栏 --- */
+        .header { height: var(--header-height); background: var(--cib-blue); color: white; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); z-index: 100; }
+        .logo-area { display: flex; align-items: center; gap: 15px; font-size: 20px; font-weight: bold; }
+        .logo-icon { width: 30px; height: 30px; background: white; border-radius: 50%; color: var(--cib-blue); display: flex; align-items: center; justify-content: center; font-size: 18px; }
+        .user-info { font-size: 14px; opacity: 0.9; display: flex; gap: 15px; align-items: center; }
+        .badge { background: #ff4d4f; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+
+        /* --- 主布局 --- */
+        .main-layout { display: flex; flex: 1; overflow: hidden; }
+
+        /* 左侧菜单栏 */
+        .sidebar { width: var(--sidebar-width); background: #001529; color: rgba(255,255,255,0.65); display: flex; flex-direction: column; overflow-y: auto; user-select: none; }
+        
+        .menu-category { padding: 15px 20px 5px 20px; font-size: 12px; font-weight: bold; color: rgba(255,255,255,0.4); text-transform: uppercase; margin-top: 10px; }
+        
+        .menu-item { padding: 12px 20px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 10px; font-size: 14px; border-left: 4px solid transparent; }
+        .menu-item:hover { color: white; background: rgba(255,255,255,0.08); }
+        .menu-item.active { background: #1890ff; color: white; border-left-color: white; }
+        .menu-icon { width: 16px; text-align: center; }
+
+        /* 右侧内容区 (Iframe) */
+        .content-area { flex: 1; background: var(--bg-gray); position: relative; }
+        iframe { width: 100%; height: 100%; border: none; display: block; }
+
+    </style>
+</head>
+<body>
+
+    <!-- 顶部 -->
+    <div class="header">
+        <div class="logo-area">
+            <div class="logo-icon">◎</div>
+            红绿灯统一管控平台
+        </div>
+        <div class="user-info">
+            <span>当前环境：生产演示 (PRD)</span>
+            <span>|</span>
+            <span>欢迎您，闻经理 (018349)</span>
+            <span class="badge">待办 3</span>
+        </div>
+    </div>
+
+    <div class="main-layout">
+        <!-- 左侧菜单 -->
+        <div class="sidebar">
+            
+            <div class="menu-category">全景驾驶舱 (Dashboard)</div>
+            <div class="menu-item active" onclick="loadPage('god_eye_view.html', this)">
+                <span class="menu-icon">👁️</span> 全渠道客户透视仪
+            </div>
+            
+            <div class="menu-category">集中作业中心 (Operation)</div>
+            <!-- 新增了这一项 -->
+            <div class="menu-item" onclick="loadPage('query_list.html', this)">
+                <span class="menu-icon">🔍</span> 管控状态查询
+            </div>
+            <div class="menu-item" onclick="loadPage('workbench_demo.html', this)">
+                <span class="menu-icon">🖥️</span> 集中管控工作台
+            </div>
+
+            <div class="menu-category">配置管理中心 (Configuration)</div>
+            <div class="menu-item" onclick="loadPage('label_management.html', this)">
+                <span class="menu-icon">🏷️</span> 管控标签管理
+            </div>
+            <div class="menu-item" onclick="loadPage('control_point_config.html', this)">
+                <span class="menu-icon">🎯</span> 管控点配置
+            </div>
+            <div class="menu-item" onclick="loadPage('rule_config.html', this)">
+                <span class="menu-icon">⚙️</span> 管控规则组合
+            </div>
+            <div class="menu-item" onclick="loadPage('rule_configurator.html', this)">
+                <span class="menu-icon">🚀</span> 低代码规则引擎
+            </div>
+
+            <div class="menu-category">审计与分析 (Audit)</div>
+            <div class="menu-item" onclick="loadPage('log_query.html', this)">
+                <span class="menu-icon">📝</span> 接口调用日志
+            </div>
+
+            <div class="menu-category">底层核心 (Core)</div>
+            <div class="menu-item" onclick="loadPage('red_green_light_v2.html', this)">
+                <span class="menu-icon">🧠</span> 决策组件算法演示
+            </div>
+
+        </div>
+
+        <!-- 右侧内容 -->
+        <div class="content-area">
+            <!-- 默认加载第一个页面 -->
+            <iframe id="mainFrame" src="god_eye_view.html"></iframe>
+        </div>
+    </div>
+
+    <script>
+        function loadPage(url, element) {
+            // 1. 切换菜单样式
+            document.querySelectorAll('.menu-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            element.classList.add('active');
+
+            // 2. 加载页面到iframe
+            const iframe = document.getElementById('mainFrame');
+            
+            // 添加简单的淡入动画效果
+            iframe.style.opacity = 0;
+            
+            setTimeout(() => {
+                iframe.src = url;
+                iframe.onload = () => {
+                    iframe.style.opacity = 1;
+                    iframe.style.transition = 'opacity 0.3s';
+                };
+                // 兜底：防止本地加载过快事件未触发
+                setTimeout(() => { iframe.style.opacity = 1; }, 200);
+            }, 100);
+        }
+    </script>
+</body>
+</html>

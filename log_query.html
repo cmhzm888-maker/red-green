@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>接口调用日志查询 - 兴业银行信用卡中心</title>
+    <style>
+        :root {
+            --header-bg: #407ec9;
+            --btn-blue: #409eff;
+            --border-color: #dcdfe6;
+            --text-primary: #303133;
+            --text-regular: #606266;
+            --bg-gray: #f2f6fc;
+            --red: #ff4d4f;
+        }
+
+        body { margin: 0; font-family: 'Microsoft YaHei', sans-serif; background: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- 顶部导航 --- */
+        .navbar { background: var(--header-bg); height: 45px; display: flex; align-items: flex-end; padding-left: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); position: relative; z-index: 10; }
+        .nav-tab { padding: 8px 25px; color: rgba(255,255,255,0.8); font-size: 15px; font-weight: bold; cursor: pointer; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+        .nav-tab.active { background: #fff; color: #000; position: relative; z-index: 12; box-shadow: 0 -2px 5px rgba(0,0,0,0.1); }
+        .nav-tab:not(.active):hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+        /* 二级悬浮菜单 (模拟图中效果) */
+        .sub-menu { position: absolute; top: 40px; left: 630px; background: #eef3f8; padding: 5px 15px; border-radius: 0 0 4px 4px; display: flex; gap: 20px; font-size: 13px; font-weight: bold; color: #606266; box-shadow: 0 2px 4px rgba(0,0,0,0.1); z-index: 11; }
+        .sub-item { cursor: pointer; padding: 5px 0; border-bottom: 2px solid transparent; }
+        .sub-item.active { color: var(--header-bg); border-bottom-color: var(--header-bg); }
+
+        /* --- 主内容区 --- */
+        .main-container { flex: 1; padding: 20px; overflow-y: auto; margin-top: 20px; }
+
+        /* 搜索区 */
+        .search-panel { border: 1px solid #ebeef5; padding: 15px; border-radius: 4px; margin-bottom: 15px; background: #fff; }
+        .form-row { display: flex; gap: 15px; margin-bottom: 10px; align-items: center; }
+        .form-label { font-size: 13px; color: var(--text-regular); width: 80px; text-align: right; }
+        .form-input, .form-select { width: 150px; height: 28px; border: 1px solid #dcdfe6; border-radius: 3px; padding: 0 5px; font-size: 13px; }
+        
+        .btn-group { margin-left: auto; display: flex; gap: 10px; }
+        .btn { padding: 5px 20px; border-radius: 3px; font-size: 13px; cursor: pointer; border: 1px solid transparent; display: flex; align-items: center; gap: 5px; font-weight: bold; }
+        .btn-query { background: #b3cceb; border-color: #99bbee; color: #003366; }
+        .btn-reset { background: #f4f4f5; border-color: #d3d4d6; color: var(--text-regular); }
+
+        /* 列表标题 */
+        .list-header { margin-bottom: 10px; font-size: 16px; font-weight: bold; color: #333; border-left: 4px solid var(--header-bg); padding-left: 10px; }
+
+        /* 表格 */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+        .data-table th { background: #407ec9; color: white; padding: 8px; text-align: center; font-weight: normal; border-right: 1px solid rgba(255,255,255,0.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .data-table td { padding: 6px; border-bottom: 1px solid #ebeef5; text-align: center; color: var(--text-regular); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .data-table tr:nth-child(even) { background: #fafafa; }
+        .data-table tr:hover { background: #e6f7ff; }
+
+        .status-normal { color: #333; }
+        .status-error { color: var(--red); font-weight: bold; }
+
+        .op-btn { padding: 2px 10px; background: #e4e7ed; border: 1px solid #dcdfe6; border-radius: 2px; cursor: pointer; color: #606266; font-size: 12px; }
+        .op-btn:hover { background: #fff; border-color: var(--btn-blue); color: var(--btn-blue); }
+
+        /* 分页 */
+        .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; font-size: 12px; color: #606266; }
+        .page-ctrl { display: flex; align-items: center; gap: 5px; }
+        .page-btn { padding: 2px 8px; border: 1px solid #dcdfe6; cursor: pointer; background: white; }
+        .page-btn.active { background: var(--header-bg); color: white; border-color: var(--header-bg); }
+
+        /* 气泡提示动画 */
+        .tooltip-bubble {
+            position: absolute; background: white; border: 2px solid var(--header-bg); padding: 8px; border-radius: 6px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15); font-size: 13px; font-weight: bold; color: var(--header-bg);
+            top: 550px; right: 200px; z-index: 100; animation: float 2s infinite ease-in-out; pointer-events: none;
+        }
+        .tooltip-bubble::after {
+            content: ''; position: absolute; bottom: -8px; right: 20px;
+            border-width: 8px 8px 0; border-style: solid; border-color: var(--header-bg) transparent transparent transparent;
+        }
+        @keyframes float { 0% { transform: translateY(0); } 50% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- 1. 顶部导航 -->
+    <div class="navbar">
+        <div class="nav-tab">管控标签管理</div>
+        <div class="nav-tab">管控状态查询</div>
+        <div class="nav-tab">管控点配置</div>
+        <div class="nav-tab">管控规则配置</div>
+        <div class="nav-tab active">管控分析及日志</div>
+    </div>
+
+    <!-- 2. 二级菜单 -->
+    <div class="sub-menu">
+        <div class="sub-item active">接口调用日志查询</div>
+        <div class="sub-item">管控情况分析</div>
+    </div>
+
+    <!-- 3. 主内容区 -->
+    <div class="main-container">
+        <!-- 搜索区 -->
+        <div class="search-panel">
+            <div class="form-row">
+                <div class="form-label">日志编号:</div>
+                <input type="text" class="form-input">
+                
+                <div class="form-label">交易码:</div>
+                <input type="text" class="form-input">
+                
+                <div class="form-label">接口编码:</div>
+                <input type="text" class="form-input">
+                
+                <div class="form-label">接口名称:</div>
+                <input type="text" class="form-input">
+                
+                <div class="form-label">调用系统:</div>
+                <select class="form-select"><option></option></select>
+            </div>
+            <div class="form-row">
+                <div class="form-label">传输方式:</div>
+                <select class="form-select"><option>批量文件</option></select>
+                
+                <div class="form-label">调用状态:</div>
+                <select class="form-select"><option>正常</option></select>
+                
+                <div class="btn-group">
+                    <button class="btn btn-query" onclick="doSearch()">🖥 查询</button>
+                    <button class="btn btn-reset">⚠️ 重置</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="list-header">调用日志 (40)</div>
+
+        <!-- 模拟气泡提示 -->
+        <div class="tooltip-bubble">调用状态异常<br>高亮提示</div>
+
+        <!-- 数据表格 -->
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th style="width:40px;">序号</th>
+                    <th style="width:100px;">日志编号</th>
+                    <th>接口名称</th>
+                    <th style="width:80px;">接口编码</th>
+                    <th style="width:80px;">交易代码</th>
+                    <th>接口描述</th>
+                    <th style="width:80px;">请求参数</th>
+                    <th style="width:70px;">调用系统</th>
+                    <th style="width:70px;">传输方式</th>
+                    <th style="width:70px;">操作人ID</th>
+                    <th style="width:60px;">调用状态</th>
+                    <th style="width:50px;">频率</th>
+                    <th style="width:130px;">请求发起时间</th>
+                    <th style="width:60px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>1</td>
+                    <td title="f47ac10b-58cc">f47ac10b...</td>
+                    <td title="客户九要素管控信息(量)数据文件">客户九要素管控...</td>
+                    <td>A1888.YU</td>
+                    <td>XXXXX</td>
+                    <td title="xxxxxxxxxxxxxxxxxxxx">xxxxxxxxxx...</td>
+                    <td>Content-Type</td>
+                    <td>xxxx</td>
+                    <td>批量文件</td>
+                    <td>系统自动</td>
+                    <td class="status-normal">正常</td>
+                    <td>每天</td>
+                    <td>2025.01.02 13:00:00</td>
+                    <td><button class="op-btn" onclick="showDetail(1)">查看</button></td>
+                </tr>
+                <tr>
+                    <td>2</td>
+                    <td title="3b9a5d7c-8e1f">3b9a5d7c...</td>
+                    <td>XXXXX</td>
+                    <td>A1834.YU</td>
+                    <td>XXXXX</td>
+                    <td title="xxxxxxxxxxxxxxxxxxxx">xxxxxxxxxx...</td>
+                    <td>User-Agent</td>
+                    <td>xxxx</td>
+                    <td>批量文件</td>
+                    <td>系统自动</td>
+                    <td class="status-normal">正常</td>
+                    <td>每天</td>
+                    <td>2025.01.02 13:14:17</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>3</td>
+                    <td>7c2d9e0f...</td>
+                    <td>XXXXX</td>
+                    <td>A1988.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>Content-Type</td>
+                    <td>xxxx</td>
+                    <td>消息队列</td>
+                    <td>系统自动</td>
+                    <td class="status-normal">正常</td>
+                    <td>每天</td>
+                    <td>2025.01.06 13:00:00</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>4</td>
+                    <td>a1b2c3d4...</td>
+                    <td>XXXXX</td>
+                    <td>A2888.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>User-Agent</td>
+                    <td>xxxx</td>
+                    <td>联机服务</td>
+                    <td>xxxx</td>
+                    <td class="status-normal">正常</td>
+                    <td>根据请求</td>
+                    <td>2025.01.09 13:14:17</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>5</td>
+                    <td>5d8e7f6c...</td>
+                    <td>XXXXX</td>
+                    <td>B1888.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>Content-Type</td>
+                    <td>xxxx</td>
+                    <td>联机服务</td>
+                    <td>xxx</td>
+                    <td class="status-normal">正常</td>
+                    <td>根据请求</td>
+                    <td>2025.01.02 13:00:00</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>6</td>
+                    <td>9b6d3c7a...</td>
+                    <td>XXXXX</td>
+                    <td>Y1888.CU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>User-Agent</td>
+                    <td>xxxx</td>
+                    <td>实时推送</td>
+                    <td>xxx</td>
+                    <td class="status-normal">正常</td>
+                    <td>--</td>
+                    <td>2025.01.02 13:14:17</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>7</td>
+                    <td>2e4a6c8b...</td>
+                    <td>XXXXX</td>
+                    <td>Z1888.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>Content-Type</td>
+                    <td>xxxx</td>
+                    <td>实时推送</td>
+                    <td>xxx</td>
+                    <td class="status-normal">正常</td>
+                    <td>根据请求</td>
+                    <td>2025.06.02 23:46:13</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr>
+                    <td>8</td>
+                    <td>c8a7d6b5...</td>
+                    <td>XXXXX</td>
+                    <td>R1888.CN</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>User-Agent</td>
+                    <td>xxxx</td>
+                    <td>数据抽取</td>
+                    <td>系统自动</td>
+                    <td class="status-normal">正常</td>
+                    <td>每天</td>
+                    <td>2025.07.08 19:14:15</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr style="background:#fff0f0;">
+                    <td>9</td>
+                    <td>d1f2e3g4...</td>
+                    <td>XXXXX</td>
+                    <td>A1878.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>Content-Type</td>
+                    <td>xxxx</td>
+                    <td>数据抽取</td>
+                    <td>系统自动</td>
+                    <td class="status-normal">正常</td>
+                    <td>每天</td>
+                    <td>2025.06.08 13:00:00</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+                <tr style="background:#fff0f0;">
+                    <td>10</td>
+                    <td>8b7a6c5d...</td>
+                    <td>XXXXX</td>
+                    <td>A1388.YU</td>
+                    <td>XXXXX</td>
+                    <td>xxxxxxxxxx...</td>
+                    <td>User-Agent</td>
+                    <td>xxxx</td>
+                    <td>数据抽取</td>
+                    <td>系统自动</td>
+                    <td class="status-error">异常</td>
+                    <td>每天</td>
+                    <td>2025.10.15 13:14:17</td>
+                    <td><button class="op-btn">查看</button></td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <div class="pagination">
+            <div>总共 19 条记录，每页显示 10 ▼ 条记录</div>
+            <div class="page-ctrl">
+                <span class="page-btn">&lt;</span>
+                <span class="page-btn active">1</span>
+                <span class="page-btn">2</span>
+                <span class="page-btn">&gt;</span>
+                共 2 页，跳到第 <input type="text" value="" style="width:20px; text-align:center; border:1px solid #ccc;"> 页
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function doSearch() {
+            const btn = document.querySelector('.btn-query');
+            btn.innerHTML = '⏳ 查询中...';
+            setTimeout(() => {
+                btn.innerHTML = '🖥 查询';
+                alert("查询完成，数据已更新");
+            }, 500);
+        }
+
+        function showDetail(id) {
+            alert("正在打开日志详情 [ID: " + id + "] \n包含了完整的报文输入/输出记录。");
+        }
+    </script>
+</body>
+</html>
